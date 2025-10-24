@@ -1,0 +1,32 @@
+{
+  "filename": "midjourney_session_1_painting_of_a_whimsical_and_detailed_scene_using_oil_on_canva_a693169e-2f90-4b69-b015-28030d3e8fd6_3.png",
+  "original_name": "painting_of_a_whimsical_and_detailed_scene_using_oil_on_canva_a693169e-2f90-4b69-b015-28030d3e8fd6_3.png",
+  "source_directory": "midjourney_session_1",
+  "output_path": "website/assets/artwork/originals/midjourney_session_1_painting_of_a_whimsical_and_detailed_scene_using_oil_on_canva_a693169e-2f90-4b69-b015-28030d3e8fd6_3.png",
+  "title": "Modern Dreams",
+  "description": "This captivating contemporary artwork showcases vibrant color palettes that create a dynamic atmosphere. The composition features bold strokes executed with masterful precision. Perfect for living room spaces seeking a touch of modern elegance. The piece invites viewers to explore layers of meaning through its balanced arrangement. Created by the HubOfArt Collective.",
+  "collection": "Abstract Modernism",
+  "dominant_colors": [
+    "#FF6B6B",
+    "#4ECDC4",
+    "#45B7D1",
+    "#FFA07A",
+    "#98D8C8"
+  ],
+  "orientation": "square",
+  "file_size_kb": 1968,
+  "file_hash": "78f339c76b779ddf61ff1bf1758598bd",
+  "style_classification": "abstract_modernism",
+  "mood_tags": [
+    "elegant",
+    "sophisticated",
+    "artistic",
+    "contemporary"
+  ],
+  "recommended_rooms": [
+    "living room",
+    "bedroom",
+    "office"
+  ],
+  "quality_score": 8.7
+}

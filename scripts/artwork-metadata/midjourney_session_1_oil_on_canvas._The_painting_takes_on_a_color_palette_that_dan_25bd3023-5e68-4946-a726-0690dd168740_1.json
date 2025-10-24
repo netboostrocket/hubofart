@@ -1,0 +1,32 @@
+{
+  "filename": "midjourney_session_1_oil_on_canvas._The_painting_takes_on_a_color_palette_that_dan_25bd3023-5e68-4946-a726-0690dd168740_1.png",
+  "original_name": "oil_on_canvas._The_painting_takes_on_a_color_palette_that_dan_25bd3023-5e68-4946-a726-0690dd168740_1.png",
+  "source_directory": "midjourney_session_1",
+  "output_path": "website/assets/artwork/originals/midjourney_session_1_oil_on_canvas._The_painting_takes_on_a_color_palette_that_dan_25bd3023-5e68-4946-a726-0690dd168740_1.png",
+  "title": "Elegant Rhythm",
+  "description": "This captivating contemporary artwork showcases vibrant color palettes that create a dynamic atmosphere. The composition features bold strokes executed with masterful precision. Perfect for living room spaces seeking a touch of modern elegance. The piece invites viewers to explore layers of meaning through its balanced arrangement. Created by the HubOfArt Collective.",
+  "collection": "Abstract Modernism",
+  "dominant_colors": [
+    "#FF6B6B",
+    "#4ECDC4",
+    "#45B7D1",
+    "#FFA07A",
+    "#98D8C8"
+  ],
+  "orientation": "square",
+  "file_size_kb": 1781,
+  "file_hash": "3678d25eb8c224cd69e39d5628b5426f",
+  "style_classification": "abstract_modernism",
+  "mood_tags": [
+    "elegant",
+    "sophisticated",
+    "artistic",
+    "contemporary"
+  ],
+  "recommended_rooms": [
+    "living room",
+    "bedroom",
+    "office"
+  ],
+  "quality_score": 9.1
+}

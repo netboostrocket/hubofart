@@ -1,0 +1,817 @@
+// Hub of Art - Prisma Database Schema
+// Complete schema with all tables from specification
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USER & AUTHENTICATION
+// ============================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  phone         String?
+  dateOfBirth   DateTime?
+  role          UserRole  @default(CUSTOMER)
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  addresses         Address[]
+  paymentMethods    PaymentMethod[]
+  orders            Order[]
+  reviews           Review[]
+  wishlists         Wishlist[]
+  cartItems         CartItem[]
+  giftRegistries    GiftRegistry[]
+  referralCodes     ReferralCode[]
+  referredBy        ReferralConversion[] @relation("ReferredUser")
+  galleryCollections GalleryCollection[]
+  aiGenerationLogs  AIGenerationLog[]
+  uploads           UserUpload[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+  SUPER_ADMIN
+}
+
+// ============================================
+// PRODUCTS & COLLECTIONS
+// ============================================
+
+model Collection {
+  id           String    @id @default(cuid())
+  name         String
+  slug         String    @unique
+  description  String?   
+  imageUrl     String?
+  displayOrder Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  products Product[]
+
+  @@map("collections")
+}
+
+model Product {
+  id              String        @id @default(cuid())
+  title           String
+  description     String
+  slug            String        @unique
+  collectionId    String?
+  uploadId        String?       // Link to user's uploaded image
+  style           String?
+  orientation     String?
+  basePrice       Decimal
+  status          ProductStatus @default(DRAFT)
+  aiGenerated     Boolean       @default(false)
+  colorPalette    Json?
+  tags            String
+  featured        Boolean       @default(false)
+  bestseller      Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Relations
+  collection      Collection?      @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  uploadSource    UserUpload?      @relation("UploadedProduct", fields: [uploadId], references: [id], onDelete: SetNull)
+  images          ProductImage[]
+  sizes           ProductSize[]
+  reviews         Review[]
+  wishlistItems   WishlistItem[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  registryItems   RegistryItem[]
+  podProducts     PODProduct[]
+
+  @@index([collectionId])
+  @@index([uploadId])
+  @@index([status])
+  @@index([slug])
+  @@map("products")
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model ProductImage {
+  id           String          @id @default(cuid())
+  productId    String
+  imageUrl     String
+  imageType    ProductImageType @default(MAIN)
+  displayOrder Int             @default(0)
+  altText      String?
+  createdAt    DateTime        @default(now())
+
+  // Relations
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([displayOrder])
+  @@map("product_images")
+}
+
+enum ProductImageType {
+  MAIN
+  LIFESTYLE
+  MOCKUP
+  DETAIL
+}
+
+model ProductSize {
+  id               String   @id @default(cuid())
+  productId        String
+  sizeName         String
+  widthInches      Decimal  
+  heightInches     Decimal  
+  priceAdjustment  Decimal   @default(0)
+  enabled          Boolean  @default(true)
+  printifyVariantId String?
+  createdAt        DateTime @default(now())
+
+  // Relations
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([productId])
+  @@map("product_sizes")
+}
+
+// ============================================
+// SHOPPING & ORDERS
+// ============================================
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String?
+  sessionId String?
+  productId String
+  sizeId    String
+  frameType String
+  quantity  Int      @default(1)
+  addedAt   DateTime @default(now())
+
+  // Relations
+  user    User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size    ProductSize @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model Order {
+  id                String          @id @default(cuid())
+  userId            String?
+  orderNumber       String          @unique
+  status            OrderStatus     @default(PENDING)
+  paymentStatus     PaymentStatus   @default(PENDING)
+  fulfillmentStatus FulfillmentStatus @default(UNFULFILLED)
+  subtotal          Decimal         
+  shippingCost      Decimal         
+  tax               Decimal         
+  discountAmount    Decimal          @default(0)
+  total             Decimal         
+  shippingAddress   Json
+  billingAddress    Json
+  customerEmail     String
+  customerPhone     String?
+  paymentMethod     String?
+  stripePaymentId   String?
+  paypalOrderId     String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  // Relations
+  user            User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items           OrderItem[]
+  reviews         Review[]
+  registryPurchases RegistryPurchase[]
+
+  @@index([userId])
+  @@index([orderNumber])
+  @@index([status])
+  @@map("orders")
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum FulfillmentStatus {
+  UNFULFILLED
+  PARTIAL
+  FULFILLED
+  SHIPPED
+  DELIVERED
+}
+
+model OrderItem {
+  id              String  @id @default(cuid())
+  orderId         String
+  productId       String
+  sizeId          String
+  frameType       String
+  quantity        Int
+  unitPrice       Decimal 
+  subtotal        Decimal 
+  printifyOrderId String?
+  createdAt       DateTime @default(now())
+
+  // Relations
+  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  size    ProductSize @relation(fields: [sizeId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+// ============================================
+// REVIEWS & RATINGS
+// ============================================
+
+model Review {
+  id               String       @id @default(cuid())
+  productId        String
+  userId           String
+  orderId          String?
+  rating           Int
+  title            String?
+  reviewText       String?      
+  images           String
+  helpfulCount     Int          @default(0)
+  verifiedPurchase Boolean      @default(false)
+  status           ReviewStatus @default(PENDING)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  // Relations
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([userId])
+  @@index([orderId])
+  @@map("reviews")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ============================================
+// WISHLIST
+// ============================================
+
+model Wishlist {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String   @default("My Wishlist")
+  createdAt DateTime @default(now())
+
+  // Relations
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items WishlistItem[]
+
+  @@index([userId])
+  @@map("wishlists")
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  wishlistId String
+  productId  String
+  addedAt    DateTime @default(now())
+  notes      String?  
+
+  // Relations
+  wishlist Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([wishlistId, productId])
+  @@index([wishlistId])
+  @@index([productId])
+  @@map("wishlist_items")
+}
+
+// ============================================
+// USER ADDRESSES & PAYMENT
+// ============================================
+
+model Address {
+  id           String      @id @default(cuid())
+  userId       String
+  type         AddressType
+  firstName    String
+  lastName     String
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  state        String
+  zip          String
+  country      String      @default("US")
+  phone        String?
+  isDefault    Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+enum AddressType {
+  SHIPPING
+  BILLING
+  BOTH
+}
+
+model PaymentMethod {
+  id                    String   @id @default(cuid())
+  userId                String
+  stripePaymentMethodId String   @unique
+  cardBrand             String?
+  last4                 String?
+  expMonth              Int?
+  expYear               Int?
+  isDefault             Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("payment_methods")
+}
+
+// ============================================
+// GIFT REGISTRY
+// ============================================
+
+model GiftRegistry {
+  id           String         @id @default(cuid())
+  userId       String
+  title        String
+  eventType    String
+  eventDate    DateTime?
+  description  String?        
+  uniqueSlug   String         @unique
+  privacyLevel PrivacyLevel   @default(PUBLIC)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  // Relations
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items RegistryItem[]
+
+  @@index([userId])
+  @@index([uniqueSlug])
+  @@map("gift_registries")
+}
+
+enum PrivacyLevel {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+}
+
+model RegistryItem {
+  id               String   @id @default(cuid())
+  registryId       String
+  productId        String
+  quantityDesired  Int      @default(1)
+  quantityPurchased Int     @default(0)
+  notes            String?  
+  createdAt        DateTime @default(now())
+
+  // Relations
+  registry  GiftRegistry        @relation(fields: [registryId], references: [id], onDelete: Cascade)
+  product   Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  purchases RegistryPurchase[]
+
+  @@index([registryId])
+  @@index([productId])
+  @@map("registry_items")
+}
+
+model RegistryPurchase {
+  id              String   @id @default(cuid())
+  registryItemId  String
+  purchaserName   String
+  purchaserEmail  String
+  orderId         String?
+  purchaseDate    DateTime @default(now())
+
+  // Relations
+  registryItem RegistryItem @relation(fields: [registryItemId], references: [id], onDelete: Cascade)
+  order        Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([registryItemId])
+  @@index([orderId])
+  @@map("registry_purchases")
+}
+
+// ============================================
+// REFERRAL PROGRAM
+// ============================================
+
+model ReferralCode {
+  id              String   @id @default(cuid())
+  userId          String
+  code            String   @unique
+  totalClicks     Int      @default(0)
+  totalConversions Int     @default(0)
+  totalRevenue    Decimal   @default(0)
+  createdAt       DateTime @default(now())
+
+  // Relations
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversions ReferralConversion[]
+
+  @@index([userId])
+  @@index([code])
+  @@map("referral_codes")
+}
+
+model ReferralConversion {
+  id               String           @id @default(cuid())
+  referralCodeId   String
+  referredUserId   String?
+  orderId          String?
+  commissionAmount Decimal          
+  status           ConversionStatus @default(PENDING)
+  createdAt        DateTime         @default(now())
+
+  // Relations
+  referralCode ReferralCode @relation(fields: [referralCodeId], references: [id], onDelete: Cascade)
+  referredUser User?        @relation("ReferredUser", fields: [referredUserId], references: [id], onDelete: SetNull)
+
+  @@index([referralCodeId])
+  @@index([referredUserId])
+  @@map("referral_conversions")
+}
+
+enum ConversionStatus {
+  PENDING
+  APPROVED
+  PAID
+  CANCELLED
+}
+
+// ============================================
+// GALLERY COLLECTION (Room Designer)
+// ============================================
+
+model GalleryCollection {
+  id         String   @id @default(cuid())
+  userId     String?
+  title      String
+  layoutData Json
+  isPublic   Boolean  @default(false)
+  uniqueSlug String   @unique
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([uniqueSlug])
+  @@map("gallery_collections")
+}
+
+// ============================================
+// EMAIL & MARKETING
+// ============================================
+
+model EmailSubscriber {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  subscribedAt DateTime @default(now())
+  preferences  Json?
+  status       SubscriberStatus @default(ACTIVE)
+  updatedAt    DateTime @updatedAt
+
+  @@index([email])
+  @@map("email_subscribers")
+}
+
+enum SubscriberStatus {
+  ACTIVE
+  UNSUBSCRIBED
+  BOUNCED
+}
+
+// ============================================
+// AI GENERATION LOGS
+// ============================================
+
+model AIGenerationLog {
+  id                    String   @id @default(cuid())
+  adminUserId           String
+  imageUrl              String
+  generatedTitle        String?
+  generatedDescription  String?  
+  generatedTags         String
+  collectionSuggestion  String?
+  processingTimeSeconds Int?
+  createdAt             DateTime @default(now())
+
+  // Relations
+  adminUser User @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@index([createdAt])
+  @@map("ai_generation_logs")
+}
+
+// ============================================
+// USER UPLOADS & UPSCALING
+// ============================================
+
+model UserUpload {
+  id                String       @id @default(cuid())
+  userId            String
+  originalFileName  String
+  originalFileUrl   String
+  originalWidth     Int
+  originalHeight    Int
+  originalSizeMb    Decimal
+  title             String?
+  description       String?
+  tags              String
+  upscaleJobId      String?      // Reference to AI service job ID
+  upscaleStatus     UpscaleStatus @default(PENDING)
+  upscaleError      String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  // Relations
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  upscaledVariants UpscaledImage[]
+  createdProducts  Product[]         @relation("UploadedProduct")
+
+  @@index([userId])
+  @@index([upscaleStatus])
+  @@index([createdAt])
+  @@map("user_uploads")
+}
+
+enum UpscaleStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model UpscaledImage {
+  id                  String   @id @default(cuid())
+  uploadId            String
+  variantType         VariantType
+  imageUrl            String
+  width               Int
+  height              Int
+  printWidthInches    Decimal
+  printHeightInches   Decimal
+  fileSizeMb          Decimal
+  createdAt           DateTime @default(now())
+
+  // Relations
+  upload UserUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  @@index([uploadId])
+  @@index([variantType])
+  @@map("upscaled_images")
+}
+
+enum VariantType {
+  ORIGINAL
+  PORTRAIT
+  LANDSCAPE
+  SQUARE
+}
+
+// ============================================
+// ENTERPRISE AI PROCESSING (PicsArt Integration)
+// ============================================
+
+model ArtworkProcessingJob {
+  id                    String   @id @default(cuid())
+  status                ProcessingStatus @default(PENDING)
+  sourceImageUrl        String
+  processedImages       Json?    // Array of processed image URLs and metadata
+  picsartJobId          String?  // PicsArt API job reference
+  metadata              Json?    // Additional processing metadata
+  signatureDetected     Boolean  @default(false)
+  signatureCoordinates  Json?    // Bounding box for detected signatures
+  originalResolution    Json?    // {width, height, dpi}
+  targetSizes           Json?    // Array of target sizes to generate
+  processingErrors      Json?    // Array of error messages
+  aiEnhancementsApplied Json?    // List of applied enhancements
+  costInCredits         Decimal? // API cost tracking
+  processingTimeMs      Int?     // Processing time in milliseconds
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  completedAt           DateTime?
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([picsartJobId])
+  @@map("artwork_processing_jobs")
+}
+
+enum ProcessingStatus {
+  PENDING
+  ANALYZING
+  PROCESSING
+  ENHANCING
+  UPSCALING
+  GENERATING_VARIANTS
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model CanvasTemplate {
+  id                  Int      @id @default(autoincrement())
+  provider            String   // "printify", "printful", or "both"
+  sizeName            String
+  widthInches         Decimal
+  heightInches        Decimal
+  aspectRatio         String   // e.g., "4:5", "16:9"
+  orientation         String   // "portrait", "landscape", "square"
+  dpi                 Int      @default(300)
+  minResolutionWidth  Int
+  minResolutionHeight Int
+  baseCost            Decimal  // Provider's base cost
+  retailPrice         Decimal  // Suggested retail price
+  markupPercentage    Decimal  // Your markup percentage
+  frameCompatible     Boolean  @default(true)
+  isActive            Boolean  @default(true)
+  displayOrder        Int      @default(0)
+  metadata            Json?    // Provider-specific data
+  printifyBlueprintId String?
+  printfulProductId   String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  podProducts PODProduct[]
+
+  @@index([provider])
+  @@index([isActive])
+  @@index([displayOrder])
+  @@map("canvas_templates")
+}
+
+model AIArtworkMetadata {
+  id                   String   @id @default(cuid())
+  uploadId             String?  @unique
+  productId            String?  @unique
+  aiGeneratedTitle     String?
+  aiDescription        String?  // AI-generated gallery description
+  detectedSignatures   Json?    // Array of signature detections
+  dominantColors       Json?    // Array of color hex codes with percentages
+  detectedObjects      Json?    // Array of detected objects/subjects
+  styleClassification  String?  // "abstract", "realistic", "impressionist", etc.
+  moodTags             Json?    // Array of mood/emotion tags
+  recommendedRooms     Json?    // Array of suggested room placements
+  qualityScore         Decimal? // 0-10 quality assessment
+  processingProvider   String?  // "picsart", "openai", etc.
+  rawAIResponse        Json?    // Store full API response for debugging
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([productId])
+  @@index([uploadId])
+  @@index([styleClassification])
+  @@map("ai_artwork_metadata")
+}
+
+model PODProduct {
+  id                 String   @id @default(cuid())
+  productId          String
+  canvasSizeId       Int?
+  printifyProductId  String?
+  printfulProductId  String?
+  frameType          String?  // "none", "black", "white", "natural"
+  syncStatus         SyncStatus @default(PENDING)
+  lastSyncAt         DateTime?
+  pricing            Json?    // Store pricing breakdown
+  mockupUrls         Json?    // Array of mockup image URLs
+  variantMapping     Json?    // Map local sizes to POD variant IDs
+  isPublished        Boolean  @default(false)
+  publishedAt        DateTime?
+  syncErrors         Json?    // Array of sync error messages
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  canvasSize CanvasTemplate? @relation(fields: [canvasSizeId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([syncStatus])
+  @@index([isPublished])
+  @@index([printifyProductId])
+  @@index([printfulProductId])
+  @@map("pod_products")
+}
+
+enum SyncStatus {
+  PENDING
+  SYNCING
+  SYNCED
+  FAILED
+  OUT_OF_SYNC
+}
+
+// ============================================
+// SYSTEM SETTINGS
+// ============================================
+
+model SystemSettings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String?
+  encrypted Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([key])
+  @@map("system_settings")
+}
+
+// ============================================
+// COUPONS & DISCOUNTS
+// ============================================
+
+model Coupon {
+  id                String       @id @default(cuid())
+  code              String       @unique
+  description       String?
+  discountType      DiscountType
+  discountValue     Decimal
+  minPurchaseAmount Decimal?
+  maxUses           Int?
+  usedCount         Int          @default(0)
+  startDate         DateTime?
+  expiryDate        DateTime?
+  isActive          Boolean      @default(true)
+  isFreeShipping    Boolean      @default(false)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([code])
+  @@index([isActive])
+  @@map("coupons")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FREE_CANVAS
+}

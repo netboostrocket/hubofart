@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  /* Hub of Art Brand Colors */
+  --color-primary-black: #000000;
+  --color-vibrant-orange: #FF5722;
+  --color-pure-white: #FFFFFF;
+  --color-warm-gray: #F5F5F5;
+  --color-charcoal: #2C2C2C;
+  --color-soft-orange: #FF8A65;
+  --color-deep-orange: #E64A19;
+  --color-gold-accent: #C9A961;
+  --color-muted-teal: #4A9B9B;
+  --color-soft-beige: #F8F6F3;
+
+  /* Semantic colors */
+  --color-background: #FFFFFF;
+  --color-foreground: #000000;
+  --color-accent: #FF5722;
+
+  /* Font families */
+  --font-family-primary: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-secondary: Georgia, serif;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-charcoal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}

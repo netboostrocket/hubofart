@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  # Next.js Web Application
+  web:
+    build:
+      context: ./website
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=file:../prisma/dev.db
+      - NEXTAUTH_URL=http://localhost:3000
+      - NEXT_PUBLIC_PICS ART_API_URL=http://picsart-service:8000
+    volumes:
+      - ./website:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - picsart-service
+      - redis
+
+  # PicsArt AI Processing Service (FastAPI)
+  picsart-service:
+    build:
+      context: ./microservices/picsart-service
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PICSART_API_KEY=${PICSART_API_KEY}
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - ./microservices/picsart-service:/app
+    depends_on:
+      - redis
+
+  # Redis for Queue Management
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+  # PostgreSQL (for production)
+  # Uncomment when ready for production deployment
+  # postgres:
+  #   image: postgres:15-alpine
+  #   environment:
+  #     POSTGRES_DB: hubofart_db
+  #     POSTGRES_USER: hubofart
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  redis_data:
+  # postgres_data:
+
+networks:
+  default:
+    name: hubofart-network
